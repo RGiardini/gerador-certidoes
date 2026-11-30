@@ -179,6 +179,12 @@ st.markdown("""
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2) !important;
     }
 
+    div[data-testid="stExpander"] button[kind="primary"],
+    div[data-testid="stExpander"] button[kind="primary"] *,
+    button[kind="primary"] * {
+        color: #FFFFFF !important;
+    }
+
     section[data-testid="stSidebar"] { 
         background-color: #F8FAFC !important;
         border-right: 1px solid #E2E8F0;
