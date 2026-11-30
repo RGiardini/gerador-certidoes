@@ -151,7 +151,6 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
                 resposta = client.messages.create(
                     model=modelo,
                     max_tokens=1500,
-                    temperature=0.1,
                     messages=[{"role": "user", "content": conteudo_mensagem}],
                 )
                 texto_resp = resposta.content[0].text.strip()
