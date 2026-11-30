@@ -1,14 +1,15 @@
 import os
 import json
 import time
+import base64
 import smtplib
 from io import BytesIO
 from PIL import Image
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
-from google import genai
-from google.genai import types
+import anthropic
+from groq import Groq
 
 # Listas exatas do app_2.py para a IA marcar os checkboxes corretos
 MOTIVOS_LIST = [
@@ -52,28 +53,44 @@ def comprimir_imagem(foto_bytes, max_lado=1024):
     return buf.getvalue()
 
 
-def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audio_bytes=None, audio_mime="audio/wav"):
+def transcrever_audio_groq(audio_bytes, audio_mime="audio/wav", groq_api_key=None):
+    """Transcreve o áudio do Oficial usando Whisper via Groq."""
+    chave = groq_api_key or os.environ.get("GROQ_API_KEY")
+    if not chave:
+        raise ValueError("Para usar áudio com o Claude, configure a variável GROQ_API_KEY no Render.")
+
+    ext = "ogg" if "ogg" in audio_mime else "wav"
+    client_groq = Groq(api_key=chave)
+    transcricao = client_groq.audio.transcriptions.create(
+        file=(f"relato.{ext}", audio_bytes),
+        model="whisper-large-v3-turbo",
+        language="pt"
+    )
+    return transcricao.text
+
+
+def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audio_bytes=None, audio_mime="audio/wav", groq_api_key=None):
     """
     Recebe foto do mandado, áudio do relato do Oficial ou ambos.
     Retorna um dicionário (JSON) pronto para preencher o app_2.py ou o bot do Telegram.
     """
-    # Limite de 60 segundos (60000 ms) para dar folga à API em horários de pico
-    client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=60000)
-    )
+    client = anthropic.Anthropic(api_key=api_key, timeout=60.0)
+
+    texto_audio = ""
+    if audio_bytes:
+        texto_audio = transcrever_audio_groq(audio_bytes, audio_mime, groq_api_key)
 
     prompt = f"""
     Você é um assistente jurídico especializado em auxiliar Oficiais de Justiça do TJMG.
-    Analise os arquivos enviados (pode haver uma FOTO de um mandado judicial, um ÁUDIO com o relato da diligência, ou AMBOS).
-    Extraia as informações e retorne EXCLUSIVAMENTE um JSON válido com a estrutura abaixo.
-    Se algum campo não for mencionado na foto nem no áudio, deixe como string vazia "" ou lista vazia [].
+    Analise os dados enviados (pode haver uma FOTO de um mandado judicial, a TRANSCRIÇÃO de um áudio com o relato da diligência, ou AMBOS).
+    Extraia as informações e retorne EXCLUSIVAMENTE um JSON válido (sem blocos de código markdown, sem texto antes ou depois) com a estrutura abaixo.
+    Se algum campo não for mencionado, deixe como string vazia "" ou lista vazia [].
 
     Regras importantes:
     - "processo": apenas a parte inicial antes do ano (ex: se for 5001234-56.2026.8.13.0245, coloque "5001234-56").
     - "ano": apenas os 4 dígitos do ano do processo (ex: "2026").
     - "comarca": os últimos 4 dígitos do processo (ex: "0245").
-    - "tipo_certidao": escolha estritamente entre "Certidão Negativa Detalhada", "Certidão Positiva", "Certidão Positiva por Hora Certa", ou "" se não houver áudio informando o desfecho.
+    - "tipo_certidao": escolha estritamente entre "Certidão Negativa Detalhada", "Certidão Positiva", "Certidão Positiva por Hora Certa", ou "" se não houver relato informando o desfecho.
     - "d1", "d2", "d3": formato "dd/mm". "h1", "h2", "h3": formato "HH:MM".
     - "motivos": escolha APENAS itens exatos desta lista: {MOTIVOS_LIST}
     - "relacoes": escolha APENAS itens exatos desta lista: {RELACOES_LIST}
@@ -107,29 +124,54 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     }}
     """
 
-    conteudos = [prompt]
+    if texto_audio:
+        prompt += f"\n\nTRANSCRIÇÃO DO ÁUDIO DO OFICIAL:\n{texto_audio}"
+
+    conteudo_mensagem = []
     if foto_bytes:
         foto_otimizada = comprimir_imagem(foto_bytes)
-        conteudos.append(types.Part.from_bytes(data=foto_otimizada, mime_type="image/jpeg"))
-    if audio_bytes:
-        conteudos.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+        foto_b64 = base64.standard_b64encode(foto_otimizada).decode("utf-8")
+        conteudo_mensagem.append({
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": "image/jpeg",
+                "data": foto_b64,
+            },
+        })
 
-    for tentativa in range(3):
-        try:
-            resposta = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=conteudos,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
+    conteudo_mensagem.append({"type": "text", "text": prompt})
+
+    modelos_para_tentar = ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    ultimo_erro = None
+
+    for modelo in modelos_para_tentar:
+        for tentativa in range(2):
+            try:
+                resposta = client.messages.create(
+                    model=modelo,
+                    max_tokens=1500,
                     temperature=0.1,
+                    messages=[{"role": "user", "content": conteudo_mensagem}],
                 )
-            )
-            return json.loads(resposta.text)
-        except Exception as e:
-            if ("503" in str(e) or "504" in str(e)) and tentativa < 2:
-                time.sleep(2)
-                continue
-            raise e
+                texto_resp = resposta.content[0].text.strip()
+                # Remove marcações ```json caso o modelo inclua
+                if texto_resp.startswith("```"):
+                    texto_resp = texto_resp.split("```")[1]
+                    if texto_resp.startswith("json"):
+                        texto_resp = texto_resp[4:]
+                return json.loads(texto_resp.strip())
+            except Exception as e:
+                ultimo_erro = e
+                erro_str = str(e)
+                if ("529" in erro_str or "503" in erro_str or "overloaded" in erro_str.lower()) and tentativa == 0:
+                    time.sleep(2)
+                    continue
+                if "404" in erro_str or "529" in erro_str or "overloaded" in erro_str.lower():
+                    break
+                raise e
+
+    raise ultimo_erro
 
 
 def enviar_email_certidao(remetente, senha_app, destinatario, nome_arquivo, arquivo_bytes):
