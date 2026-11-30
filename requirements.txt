@@ -2,3 +2,5 @@ streamlit
 python-docx
 supabase
 reportlab
+google-genai
+python-telegram-bot
