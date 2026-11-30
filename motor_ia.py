@@ -1,4 +1,6 @@
-import os
+import py_compile
+
+codigo = '''import os
 import json
 import time
 import base64
@@ -125,7 +127,7 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     """
 
     if texto_audio:
-        prompt += f"\n\nTRANSCRIÇÃO DO ÁUDIO DO OFICIAL:\n{texto_audio}"
+        prompt += f"\\n\\nTRANSCRIÇÃO DO ÁUDIO DO OFICIAL:\\n{texto_audio}"
 
     conteudo_mensagem = []
     if foto_bytes:
@@ -150,10 +152,18 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
             try:
                 resposta = client.messages.create(
                     model=modelo,
-                    max_tokens=1500,
+                    max_tokens=4000,
                     messages=[{"role": "user", "content": conteudo_mensagem}],
                 )
-                texto_resp = resposta.content[0].text.strip()
+                texto_resp = ""
+                for bloco in resposta.content:
+                    if bloco.type == "text":
+                        texto_resp = bloco.text.strip()
+                        break
+
+                if not texto_resp:
+                    raise ValueError("A IA não retornou texto na resposta.")
+
                 # Remove marcações ```json caso o modelo inclua
                 if texto_resp.startswith("```"):
                     texto_resp = texto_resp.split("```")[1]
@@ -190,3 +200,10 @@ def enviar_email_certidao(remetente, senha_app, destinatario, nome_arquivo, arqu
     with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
         server.login(remetente, senha_app)
         server.send_message(msg)
+'''
+
+with open("motor_ia.py", "w", encoding="utf-8") as f:
+    f.write(codigo)
+
+py_compile.compile("motor_ia.py", doraise=True)
+print("Arquivo motor_ia.py gerado e validado com sucesso.")
