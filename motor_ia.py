@@ -2,6 +2,8 @@ import os
 import json
 import time
 import smtplib
+from io import BytesIO
+from PIL import Image
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
@@ -39,12 +41,27 @@ NAO_SABE_LIST = [
 ]
 
 
+def comprimir_imagem(foto_bytes, max_lado=1600):
+    """Reduz o peso da foto do celular para acelerar o envio à IA."""
+    img = Image.open(BytesIO(foto_bytes))
+    img.thumbnail((max_lado, max_lado))
+    if img.mode in ("RGBA", "P"):
+        img = img.convert("RGB")
+    buf = BytesIO()
+    img.save(buf, format="JPEG", quality=80)
+    return buf.getvalue()
+
+
 def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audio_bytes=None, audio_mime="audio/wav"):
     """
     Recebe foto do mandado, áudio do relato do Oficial ou ambos.
     Retorna um dicionário (JSON) pronto para preencher o app_2.py ou o bot do Telegram.
     """
-    client = genai.Client(api_key=api_key)
+    # Limite de 30 segundos (30000 ms) para não travar a tela
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=30000)
+    )
 
     prompt = f"""
     Você é um assistente jurídico especializado em auxiliar Oficiais de Justiça do TJMG.
@@ -92,7 +109,8 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
 
     conteudos = [prompt]
     if foto_bytes:
-        conteudos.append(types.Part.from_bytes(data=foto_bytes, mime_type=foto_mime))
+        foto_otimizada = comprimir_imagem(foto_bytes)
+        conteudos.append(types.Part.from_bytes(data=foto_otimizada, mime_type="image/jpeg"))
     if audio_bytes:
         conteudos.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
 
