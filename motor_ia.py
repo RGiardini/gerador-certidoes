@@ -96,7 +96,7 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
         conteudos.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
 
     resposta = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=conteudos,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
