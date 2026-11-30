@@ -919,9 +919,9 @@ elif menu == "📝 Gerar Certidão":
             if not foto_mandado and not audio_relato:
                 st.warning("Envie uma foto do mandado e/ou grave um áudio primeiro.")
             else:
-                api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY")
+                api_key = os.environ.get("ANTHROPIC_API_KEY") or st.secrets.get("ANTHROPIC_API_KEY")
                 if not api_key:
-                    st.error("Chave GEMINI_API_KEY não configurada.")
+                    st.error("Chave ANTHROPIC_API_KEY não configurada.")
                 else:
                     with st.spinner("Lendo mandado e analisando áudio..."):
                         try:
