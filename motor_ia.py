@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -95,16 +96,22 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     if audio_bytes:
         conteudos.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
 
-    resposta = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=conteudos,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1,
-        )
-    )
-
-    return json.loads(resposta.text)
+    for tentativa in range(3):
+        try:
+            resposta = client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=conteudos,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                )
+            )
+            return json.loads(resposta.text)
+        except Exception as e:
+            if "503" in str(e) and tentativa < 2:
+                time.sleep(2)
+                continue
+            raise e
 
 
 def enviar_email_certidao(remetente, senha_app, destinatario, nome_arquivo, arquivo_bytes):
