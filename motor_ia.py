@@ -41,7 +41,7 @@ NAO_SABE_LIST = [
 ]
 
 
-def comprimir_imagem(foto_bytes, max_lado=1600):
+def comprimir_imagem(foto_bytes, max_lado=1024):
     """Reduz o peso da foto do celular para acelerar o envio à IA."""
     img = Image.open(BytesIO(foto_bytes))
     img.thumbnail((max_lado, max_lado))
@@ -57,10 +57,10 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     Recebe foto do mandado, áudio do relato do Oficial ou ambos.
     Retorna um dicionário (JSON) pronto para preencher o app_2.py ou o bot do Telegram.
     """
-    # Limite de 30 segundos (30000 ms) para não travar a tela
+    # Limite de 60 segundos (60000 ms) para dar folga à API em horários de pico
     client = genai.Client(
         api_key=api_key,
-        http_options=types.HttpOptions(timeout=30000)
+        http_options=types.HttpOptions(timeout=60000)
     )
 
     prompt = f"""
@@ -126,7 +126,7 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
             )
             return json.loads(resposta.text)
         except Exception as e:
-            if "503" in str(e) and tentativa < 2:
+            if ("503" in str(e) or "504" in str(e)) and tentativa < 2:
                 time.sleep(2)
                 continue
             raise e
