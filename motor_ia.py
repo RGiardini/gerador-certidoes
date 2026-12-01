@@ -87,7 +87,8 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     Se algum campo não for mencionado, deixe como string vazia "" ou lista vazia [].
 
     Regras importantes:
-    - "processo": apenas a parte inicial antes do ano (ex: se for 5001234-56.2026.8.13.0245, coloque "5001234-56").
+    - "mandado": extraia EXCLUSIVAMENTE o número do mandado (geralmente um número curto como "1", "01", "2", identificado como "Mandado nº" ou "Nº do Mandado"). NUNCA utilize o campo "Nosso Número" (ex: "510726-1") como número do mandado. Se não houver número do mandado visível, deixe "".
+    - "processo": apenas a parte inicial antes do ano, mantendo o hífen antes dos dois dígitos verificadores (ex: se for 5001234-56.2026.8.13.0245, coloque "5001234-56").
     - "ano": apenas os 4 dígitos do ano do processo (ex: "2026").
     - "comarca": os últimos 4 dígitos do processo (ex: "0245").
     - "endereco": coloque APENAS a Rua/Logradouro, número (e complemento como apto/bloco, se houver) e bairro. NÃO inclua cidade, estado, CEP nem pontos de referência.
@@ -163,8 +164,8 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
                 if not texto_resp:
                     raise ValueError("A IA não retornou texto na resposta.")
 
-                # Remove marcações ```json caso o modelo inclua
-                if texto_resp.startswith("```"):
+                # Remove marcações json caso o modelo inclua
+                if texto_resp.startswith(""):
                     texto_resp = texto_resp.split("```")[1]
                     if texto_resp.startswith("json"):
                         texto_resp = texto_resp[4:]
