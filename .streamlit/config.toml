@@ -2,8 +2,6 @@
 fileWatcherType = "none"
 headless = true
 address = "0.0.0.0"
-enableXsrfProtection = false
-enableCORS = false
 
 [theme]
 base = "light"
