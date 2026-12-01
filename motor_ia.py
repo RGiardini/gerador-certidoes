@@ -90,6 +90,7 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     - "processo": apenas a parte inicial antes do ano (ex: se for 5001234-56.2026.8.13.0245, coloque "5001234-56").
     - "ano": apenas os 4 dígitos do ano do processo (ex: "2026").
     - "comarca": os últimos 4 dígitos do processo (ex: "0245").
+    - "endereco": coloque APENAS a Rua/Logradouro, número (e complemento como apto/bloco, se houver) e bairro. NÃO inclua cidade, estado, CEP nem pontos de referência.
     - "tipo_certidao": escolha estritamente entre "Certidão Negativa Detalhada", "Certidão Positiva", "Certidão Positiva por Hora Certa", ou "" se não houver relato informando o desfecho.
     - "d1", "d2", "d3": formato "dd/mm". "h1", "h2", "h3": formato "HH:MM".
     - "motivos": escolha APENAS itens exatos desta lista: {MOTIVOS_LIST}
