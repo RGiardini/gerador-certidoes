@@ -1,6 +1,4 @@
-import py_compile
-
-codigo = '''import os
+import os
 import json
 import time
 import base64
@@ -127,7 +125,7 @@ def extrair_dados_ia(api_key: str, foto_bytes=None, foto_mime="image/jpeg", audi
     """
 
     if texto_audio:
-        prompt += f"\\n\\nTRANSCRIÇÃO DO ÁUDIO DO OFICIAL:\\n{texto_audio}"
+        prompt += f"\n\nTRANSCRIÇÃO DO ÁUDIO DO OFICIAL:\n{texto_audio}"
 
     conteudo_mensagem = []
     if foto_bytes:
@@ -200,10 +198,3 @@ def enviar_email_certidao(remetente, senha_app, destinatario, nome_arquivo, arqu
     with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
         server.login(remetente, senha_app)
         server.send_message(msg)
-'''
-
-with open("motor_ia.py", "w", encoding="utf-8") as f:
-    f.write(codigo)
-
-py_compile.compile("motor_ia.py", doraise=True)
-print("Arquivo motor_ia.py gerado e validado com sucesso.")
