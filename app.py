@@ -8,10 +8,6 @@ import re
 import time
 import uuid
 import json
-from motor_ia import (
-    extrair_dados_ia, enviar_email_certidao,
-    MOTIVOS_LIST, RELACOES_LIST, INFO_INFORMANTES_LIST, NAO_SABE_LIST
-)
 from io import BytesIO
 import datetime
 from docx import Document
@@ -177,12 +173,6 @@ st.markdown("""
     button[kind="primary"]:hover {
         background-color: #1E293B !important;
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2) !important;
-    }
-
-    div[data-testid="stExpander"] button[kind="primary"],
-    div[data-testid="stExpander"] button[kind="primary"] *,
-    button[kind="primary"] * {
-        color: #FFFFFF !important;
     }
 
     section[data-testid="stSidebar"] { 
@@ -905,76 +895,6 @@ elif menu == "🛡️ Painel do Administrador":
 # ==========================================
 elif menu == "📝 Gerar Certidão":
     st.title("Gerador de Certidões - TJMG")
-
-    with st.expander("🤖 Preenchimento Automático com IA (Foto e/ou Áudio)", expanded=False):
-        st.caption("Envie apenas a foto do mandado para preencher o cabeçalho, ou adicione também um áudio narrando a diligência para preencher tudo.")
-        
-        c_ia1, c_ia2 = st.columns(2)
-        with c_ia1:
-            foto_mandado = st.file_uploader("📸 Foto do Mandado (opcional):", type=["jpg", "jpeg", "png"], key="ia_foto")
-        with c_ia2:
-            audio_relato = st.audio_input("🎙️ Grave o relato da diligência (opcional):", key="ia_audio")
-            
-        if st.button("✨ Extrair e Preencher Campos", type="primary", use_container_width=True):
-            if not foto_mandado and not audio_relato:
-                st.warning("Envie uma foto do mandado e/ou grave um áudio primeiro.")
-            else:
-                api_key = os.environ.get("ANTHROPIC_API_KEY") or st.secrets.get("ANTHROPIC_API_KEY")
-                if not api_key:
-                    st.error("Chave ANTHROPIC_API_KEY não configurada.")
-                else:
-                    with st.spinner("Lendo mandado e analisando áudio..."):
-                        try:
-                            dados_ia = extrair_dados_ia(
-                                api_key=api_key,
-                                foto_bytes=foto_mandado.getvalue() if foto_mandado else None,
-                                foto_mime=foto_mandado.type if foto_mandado else None,
-                                audio_bytes=audio_relato.getvalue() if audio_relato else None,
-                                audio_mime="audio/wav"
-                            )
-                            
-                            # 1. Cabeçalho (Foto ou Áudio)
-                            if dados_ia.get("mandado"): st.session_state["mandado_geral"] = dados_ia["mandado"]
-                            if dados_ia.get("processo"): st.session_state["processo_geral"] = dados_ia["processo"]
-                            if dados_ia.get("ano"): st.session_state["ano_geral"] = dados_ia["ano"]
-                            if dados_ia.get("comarca"): st.session_state["comarca_geral"] = dados_ia["comarca"]
-                            if dados_ia.get("endereco"): st.session_state["endereco_geral"] = dados_ia["endereco"]
-                            if dados_ia.get("pessoa"): st.session_state["pessoa_geral"] = dados_ia["pessoa"]
-                            
-                            # 2. Diligências
-                            for k in ["d1", "h1", "d2", "h2", "d3", "h3"]:
-                                if dados_ia.get(k):
-                                    st.session_state[f"{k}_geral"] = dados_ia[k]
-                                    st.session_state[f"input_{k}"] = dados_ia[k]
-                            
-                            # 3. Checkboxes da Negativa Detalhada
-                            for idx, m in enumerate(MOTIVOS_LIST):
-                                if m in dados_ia.get("motivos", []): st.session_state[f"mot_detn_{idx}"] = True
-                            for idx, r in enumerate(RELACOES_LIST):
-                                if r in dados_ia.get("relacoes", []): st.session_state[f"rel_detn_{idx}"] = True
-                            for idx, inf in enumerate(INFO_INFORMANTES_LIST):
-                                if inf in dados_ia.get("info_informante", []): st.session_state[f"inf_informante_det_{idx}"] = True
-                            for idx, ns in enumerate(NAO_SABE_LIST):
-                                if ns in dados_ia.get("nao_sabe", []): st.session_state[f"ns_detn_{idx}"] = True
-                                
-                            if dados_ia.get("nome_informante"): st.session_state["nome_inf_det_n"] = dados_ia["nome_informante"]
-                            if dados_ia.get("sabe_tel"): st.session_state["sabe_tel_det_n"] = dados_ia["sabe_tel"]
-                            if dados_ia.get("sabe_end"): st.session_state["sabe_end_det_n"] = dados_ia["sabe_end"]
-                            if dados_ia.get("observacoes"):
-                                st.session_state["obs_livres_det_n"] = dados_ia["observacoes"]
-                                st.session_state["obs_pos"] = dados_ia["observacoes"]
-                                
-                            # 4. Hora Certa
-                            if dados_ia.get("hc_nome_terceiro"): st.session_state["hc_nome_terceiro"] = dados_ia["hc_nome_terceiro"]
-                            if dados_ia.get("hc_relacao"): st.session_state["hc_relacao"] = dados_ia["hc_relacao"]
-                            if dados_ia.get("hc_data_retorno"): st.session_state["hc_data_retorno"] = dados_ia["hc_data_retorno"]
-                            if dados_ia.get("hc_hora_retorno"): st.session_state["hc_hora_retorno"] = dados_ia["hc_hora_retorno"]
-                            
-                            st.success("✅ Campos preenchidos! Confira abaixo e clique em Gerar Certidão.")
-                            time.sleep(1)
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"Erro ao processar com IA: {e}")
     
     if not (dados_usuario.get("nome") and dados_usuario.get("cargo") and dados_usuario.get("matricula") and dados_usuario.get("email") and dados_usuario.get("cidade") and dados_usuario.get("estado")):
         st.warning("⚠️ Acesso restrito! Vá em 'Meu Perfil' e preencha **todos os dados obrigatórios** (Nome, Cargo, Matrícula, E-mail, Comarca e Estado) para liberar a geração de certidões.")
