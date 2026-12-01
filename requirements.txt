@@ -2,6 +2,3 @@ streamlit
 python-docx
 supabase
 reportlab
-anthropic
-groq
-python-telegram-bot
